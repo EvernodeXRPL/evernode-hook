@@ -616,6 +616,28 @@ int64_t hook(uint32_t reserved)
                 ASSERT(state_foreign(SBUF(reg_entry_buf), SBUF(STP_HOST_ADDR), FOREIGN_REF) == DOESNT_EXIST);
             }
 
+            // Retry a stuck transfer.
+            if (host_addr[HOST_TRANSFER_FLAG_OFFSET] == PENDING_TRANSFER)
+            {
+                TRANSFEREE_ADDR_KEY(event_data);
+                uint8_t pending_transferee_addr[TRANSFEREE_ADDR_VAL_SIZE];
+
+                // ASSERT_FAILURE_MSG >> Host has a pending transfer to a different transferee.
+                ASSERT(state_foreign(SBUF(pending_transferee_addr), SBUF(STP_TRANSFEREE_ADDR), FOREIGN_REF) >= 0);
+
+                // ASSERT_FAILURE_MSG >> Pending transfer does not match with this host and token.
+                ASSERT(BUFFER_EQUAL_20((pending_transferee_addr + TRANSFER_HOST_ADDRESS_OFFSET), account_field) &&
+                       BUFFER_EQUAL_32((pending_transferee_addr + TRANSFER_HOST_TOKEN_ID_OFFSET), (host_addr + HOST_TOKEN_ID_OFFSET)));
+
+                // Buying the new sell offer created by host on a hook_again (same as a fresh transfer).
+
+                // ASSERT_FAILURE_MSG >> Hook again failed on update hook.
+                ASSERT(hook_again() == 1);
+
+                // PERMIT_MSG >> Retrying the pending transfer.
+                PERMIT();
+            }
+
             uint8_t unique_id[HASH_SIZE] = {0};
             // Check if there is dud host removal request
             uint8_t candidate_id[CANDIDATE_ID_VAL_SIZE];
